@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#060a0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>سباق القاهرة بالليل</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#060a0e;
+    font-family:"Cairo","Tajawal","Noto Kufi Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+    color:#f3e6cf;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none;}
+  #wrap{position:fixed;inset:0;overflow:hidden;background:#060a0e;}
+  canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;}
+  #hud.on{opacity:1;}
+  .panel{position:absolute;font-variant-numeric:tabular-nums;letter-spacing:.5px;}
+  #scoreBox{top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;text-align:right;}
+  #scoreLbl{font-size:11px;color:#8fa6ad;letter-spacing:2px;}
+  #scoreVal{font-size:30px;font-weight:700;line-height:1.05;color:#ffe6b0;
+    text-shadow:0 0 14px rgba(255,170,60,.55),0 2px 4px #000;}
+  #bestVal{font-size:12px;color:#a9bcc2;margin-top:2px;}
+  #speedBox{top:calc(env(safe-area-inset-top,0px) + 10px);left:14px;text-align:left;}
+  #speedVal{font-size:34px;font-weight:700;line-height:1;color:#cfeffb;
+    text-shadow:0 0 16px rgba(80,200,235,.6),0 2px 4px #000;}
+  #speedLbl{font-size:11px;color:#8fa6ad;letter-spacing:1px;margin-top:1px;}
+
+  #boostWrap{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);
+    width:104px;height:8px;border-radius:6px;background:rgba(255,255,255,.12);
+    overflow:hidden;box-shadow:0 0 0 1px rgba(120,230,255,.18) inset;}
+  #boostBar{height:100%;width:100%;border-radius:6px;
+    background:linear-gradient(90deg,#1fb6d6,#7df0ff);box-shadow:0 0 12px rgba(90,220,255,.8);}
+
+  /* ---------- boost button ---------- */
+  #boostBtn{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);
+    width:88px;height:88px;border-radius:50%;pointer-events:auto;cursor:pointer;
+    background:radial-gradient(circle at 35% 30%,rgba(125,240,255,.35),rgba(10,40,52,.75) 62%,rgba(6,18,24,.9));
+    border:2px solid rgba(125,240,255,.55);box-shadow:0 0 22px rgba(60,200,240,.35),inset 0 0 18px rgba(0,0,0,.6);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;
+    transition:transform .08s,box-shadow .15s,opacity .3s;opacity:0;}
+  #boostBtn.on{opacity:1;}
+  #boostBtn.hit{transform:scale(.93);box-shadow:0 0 34px rgba(120,240,255,.85),inset 0 0 22px rgba(0,0,0,.55);}
+  #boostBtn.empty{border-color:rgba(120,140,150,.35);box-shadow:none;}
+  #boostBtn span.ico{font-size:26px;line-height:1;}
+  #boostBtn span.txt{font-size:12px;color:#cdeefb;font-weight:700;letter-spacing:1px;}
+
+  /* ---------- overlays ---------- */
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;text-align:center;padding:26px;
+    background:radial-gradient(120% 90% at 50% 30%,rgba(8,18,26,.55),rgba(4,8,12,.9) 70%);
+    backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+    transition:opacity .35s;z-index:5;}
+  .screen.hide{opacity:0;pointer-events:none;}
+  h1{font-size:34px;font-weight:800;letter-spacing:1px;line-height:1.15;
+    color:#ffe2ad;text-shadow:0 0 26px rgba(255,150,40,.5),0 3px 10px #000;}
+  h1 small{display:block;font-size:13px;font-weight:400;letter-spacing:4px;color:#7fd8ea;margin-top:6px;}
+  .card{max-width:340px;width:100%;background:rgba(10,22,30,.72);border:1px solid rgba(127,216,234,.22);
+    border-radius:16px;padding:16px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,.55);}
+  .row{display:flex;align-items:center;gap:10px;font-size:14px;color:#d6e6ea;padding:6px 0;line-height:1.35;}
+  .row .k{font-size:18px;width:26px;text-align:center;color:#7fd8ea;}
+  .btn{pointer-events:auto;cursor:pointer;border:none;border-radius:14px;padding:15px 34px;
+    font-family:inherit;font-size:19px;font-weight:800;letter-spacing:1px;color:#20140a;
+    background:linear-gradient(180deg,#ffd98a,#f0a83c);
+    box-shadow:0 8px 26px rgba(240,168,60,.35),inset 0 1px 0 rgba(255,255,255,.6);}
+  .btn:active{transform:translateY(1px);}
+  .ghost{background:transparent;color:#9fc6d2;font-size:12px;font-weight:500;box-shadow:none;padding:6px;}
+  #over h1{color:#ffb9a0;text-shadow:0 0 26px rgba(255,80,40,.5),0 3px 10px #000;}
+  #overStats{display:flex;gap:26px;margin:2px 0 6px;}
+  #overStats div{text-align:center;}
+  #overStats .n{font-size:30px;font-weight:800;color:#ffe6b0;line-height:1;}
+  #overStats .l{font-size:11px;color:#93a9b0;letter-spacing:1px;margin-top:4px;}
+  #newBest{font-size:13px;color:#7df0ff;font-weight:700;height:16px;}
+  #hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 130px);
+    text-align:center;font-size:13px;color:#bcd4da;opacity:0;transition:opacity .5s;pointer-events:none;}
+  #hint.on{opacity:.95;}
+  #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:#060a0e;color:#7fd8ea;font-size:14px;letter-spacing:2px;z-index:9;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+
+  <div id="hud">
+    <div class="panel" id="scoreBox">
+      <div id="scoreLbl">النتيجة</div>
+      <div id="scoreVal">0</div>
+      <div id="bestVal">أفضل 0</div>
+    </div>
+    <div class="panel" id="speedBox">
+      <div id="speedVal">0</div>
+      <div id="speedLbl">كم/س</div>
+    </div>
+    <div id="boostWrap"><div id="boostBar"></div></div>
+    <div id="boostBtn"><span class="ico">⚡</span><span class="txt">تعزيز</span></div>
+    <div id="hint"></div>
+  </div>
+
+  <div class="screen" id="start">
+    <h1>سباق القاهرة<small>بالليل</small></h1>
+    <div class="card">
+      <div class="row"><span class="k">⇆</span><span>اسحب يمين أو شمال على الشاشة للتوجيه</span></div>
+      <div class="row"><span class="k">⚡</span><span>دوس زر التعزيز لما تحتاج سرعة زيادة</span></div>
+      <div class="row"><span class="k">⚠</span><span>ابعد عن العربيات، الخبطة بتخلص السباق</span></div>
+    </div>
+    <button class="btn" id="startBtn">ابدأ السباق</button>
+    <button class="ghost" id="soundBtn">الصوت: مفتوح</button>
+  </div>
+
+  <div class="screen hide" id="over">
+    <h1>خبطة!</h1>
+    <div id="overStats">
+      <div><div class="n" id="overScore">0</div><div class="l">النتيجة</div></div>
+      <div><div class="n" id="overSpeed">0</div><div class="l">أعلى سرعة</div></div>
+      <div><div class="n" id="overBest">0</div><div class="l">أفضل نتيجة</div></div>
+    </div>
+    <div id="newBest"></div>
+    <button class="btn" id="againBtn">العب تاني</button>
+  </div>
+
+  <div id="loading">جاري التحميل…</div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
