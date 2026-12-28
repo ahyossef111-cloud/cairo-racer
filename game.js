@@ -705,8 +705,9 @@
     // --- gradients ---
     fogGrad = ctx.createLinearGradient(0, horizon - H * 0.20, 0, horizon + H * 0.22);
     fogGrad.addColorStop(0, 'rgba(64,82,88,0)');
-    fogGrad.addColorStop(0.42, 'rgba(70,88,92,0.55)');
-    fogGrad.addColorStop(0.55, 'rgba(26,40,48,0.80)');
+    fogGrad.addColorStop(0.40, 'rgba(72,90,94,0.42)');
+    fogGrad.addColorStop(0.54, 'rgba(30,44,52,0.62)');
+    fogGrad.addColorStop(0.75, 'rgba(18,30,38,0.30)');
     fogGrad.addColorStop(1, 'rgba(14,24,30,0)');
 
     sheenGrad = ctx.createLinearGradient(0, horizon, 0, H);
@@ -855,7 +856,10 @@
       }
     }
     ctx.drawImage(img, 0, 0, img.width, srcH, sx - wpx / 2, top, wpx, drawH);
-    if (sp.refl) drawStreak(sx, bottom, wpx * 0.5, hpx * 2.4, sp.rc, 0.55);
+    if (sp.refl) {
+      drawStreak(sx, bottom, wpx * 0.5, hpx * 2.4, sp.rc, 0.55);
+      if (sp.pool) drawStreak(s.x + sp.off * s.w * 0.34, bottom, wpx * 1.1, hpx * 3.6, sp.rc, 0.40);
+    }
   }
 
   /* ---------------- render ---------------- */
