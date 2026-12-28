@@ -3,179 +3,170 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#060a0e">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05080c">
 <title>سباق القاهرة بالليل</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{width:100%;height:100%;overflow:hidden;background:#060a0e;
-    font-family:"Cairo","Tajawal","Noto Kufi Arabic","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif;
-    color:#f3e6cf;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none;}
-  #wrap{position:fixed;inset:0;overflow:hidden;background:#060a0e;}
-  canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;overflow:hidden;background:#05080c;color:#f3e6cf;
+ font-family:"Cairo","Tajawal","Noto Kufi Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+ user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none;}
+#wrap{position:fixed;inset:0;overflow:hidden;background:#05080c;}
+canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;}
 
-  #hud{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;}
-  #hud.on{opacity:1;}
-  .panel{position:absolute;font-variant-numeric:tabular-nums;}
-  #scoreBox{top:calc(env(safe-area-inset-top,0px) + 8px);right:12px;text-align:right;}
-  #scoreLbl{font-size:10px;color:#8fa6ad;letter-spacing:2px;}
-  #scoreVal{font-size:28px;font-weight:700;line-height:1.05;color:#ffe6b0;
-    text-shadow:0 0 14px rgba(255,170,60,.55),0 2px 4px #000;}
-  #bestVal{font-size:11px;color:#a9bcc2;margin-top:1px;}
-  #speedBox{top:calc(env(safe-area-inset-top,0px) + 8px);left:14px;text-align:left;}
-  #speedVal{font-size:32px;font-weight:700;line-height:1;color:#cfeffb;
-    text-shadow:0 0 16px rgba(80,200,235,.6),0 2px 4px #000;}
-  #speedLbl{font-size:10px;color:#8fa6ad;letter-spacing:1px;margin-top:1px;}
+#hud{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;}
+#hud.on{opacity:1;}
 
-  /* goal + overtakes, top centre */
-  #goalBox{top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);
-    width:44%;max-width:190px;text-align:center;}
-  #overtakes{font-size:12px;color:#bfe9f5;letter-spacing:.5px;margin-bottom:4px;}
-  #overtakes b{color:#7df0ff;font-size:15px;}
-  #goalBarWrap{height:7px;border-radius:5px;background:rgba(255,255,255,.13);overflow:hidden;
-    box-shadow:0 0 0 1px rgba(120,230,255,.16) inset;}
-  #goalBar{height:100%;width:0%;background:linear-gradient(90deg,#f0a83c,#ffe6a0);
-    box-shadow:0 0 10px rgba(255,190,90,.8);transition:width .2s linear;}
-  #goalLbl{font-size:10px;color:#9fb6bd;margin-top:3px;letter-spacing:.5px;}
+/* top bar */
+#top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;
+ display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+.blk{font-variant-numeric:tabular-nums;}
+#speedBox{text-align:left;}
+#speedVal{font-size:40px;font-weight:900;line-height:.9;color:#e8f7ff;
+ text-shadow:0 0 18px rgba(90,200,235,.55),0 2px 6px #000;}
+#speedLbl{font-size:10px;letter-spacing:2px;color:#8fa6ad;margin-top:2px;}
+#timeBox{text-align:center;flex:1;}
+#timeVal{font-size:19px;font-weight:700;color:#dff2f8;text-shadow:0 2px 6px #000;}
+#bestRow{font-size:10px;color:#93a9b0;letter-spacing:.5px;margin-top:2px;}
+#posBox{text-align:right;}
+#posVal{font-size:30px;font-weight:900;line-height:1;color:#ffe6b0;
+ text-shadow:0 0 18px rgba(255,170,60,.6),0 2px 6px #000;}
+#lapVal{font-size:11px;color:#9fb6bd;margin-top:3px;letter-spacing:.5px;}
 
-  #muteBtn{position:absolute;left:14px;top:calc(env(safe-area-inset-top,0px) + 64px);
-    width:38px;height:38px;border-radius:50%;pointer-events:auto;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;font-size:17px;
-    background:rgba(10,26,34,.6);border:1px solid rgba(150,225,245,.28);color:#cdeefb;}
-  #muteBtn.off{opacity:.5;border-color:rgba(150,225,245,.12);}
+#muteBtn{position:absolute;left:12px;top:calc(env(safe-area-inset-top,0px) + 76px);
+ width:34px;height:34px;border-radius:50%;pointer-events:auto;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;font-size:15px;
+ background:rgba(8,20,28,.55);border:1px solid rgba(150,225,245,.22);color:#cdeefb;}
+#muteBtn.off{opacity:.45;}
 
-  #boostWrap{position:absolute;left:50%;transform:translateX(-50%);
-    bottom:calc(env(safe-area-inset-bottom,0px) + 104px);
-    width:118px;height:7px;border-radius:6px;background:rgba(255,255,255,.12);
-    overflow:hidden;box-shadow:0 0 0 1px rgba(120,230,255,.18) inset;}
-  #boostBar{height:100%;width:100%;border-radius:6px;
-    background:linear-gradient(90deg,#1fb6d6,#7df0ff);box-shadow:0 0 12px rgba(90,220,255,.8);}
+/* nitro */
+#nitroWrap{margin-top:6px;width:88px;height:6px;border-radius:5px;background:rgba(255,255,255,.12);
+ overflow:hidden;box-shadow:0 0 0 1px rgba(120,230,255,.16) inset;}
+#nitroBar{height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,#1fb6d6,#7df0ff);
+ box-shadow:0 0 12px rgba(90,220,255,.7);transition:width .12s linear;}
 
-  /* steering buttons */
-  .steer{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);
-    width:94px;height:94px;border-radius:50%;pointer-events:auto;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(circle at 40% 30%,rgba(210,240,255,.22),rgba(10,30,40,.55) 60%,rgba(6,14,20,.75));
-    border:2px solid rgba(150,225,245,.45);
-    box-shadow:0 0 18px rgba(40,170,210,.25),inset 0 0 16px rgba(0,0,0,.55);
-    transition:transform .07s,box-shadow .12s,border-color .12s;opacity:0;}
-  .steer.on{opacity:1;}
-  .steer.hit{transform:scale(.94);border-color:rgba(190,245,255,.95);
-    box-shadow:0 0 26px rgba(110,235,255,.75),inset 0 0 20px rgba(0,0,0,.5);}
-  .steer svg{width:40px;height:40px;opacity:.92;}
-  #btnLeft{left:16px;}
-  #btnRight{right:16px;}
+/* steering + boost */
+.pad{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);
+ width:96px;height:96px;border-radius:50%;pointer-events:auto;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(circle at 42% 32%,rgba(200,235,250,.20),rgba(8,22,30,.60) 62%,rgba(4,10,14,.78));
+ border:2px solid rgba(150,225,245,.38);
+ box-shadow:0 0 18px rgba(40,170,210,.20),inset 0 0 16px rgba(0,0,0,.55);
+ transition:transform .07s,box-shadow .12s,border-color .12s;}
+.pad.hit{transform:scale(.93);border-color:rgba(190,245,255,.95);
+ box-shadow:0 0 26px rgba(110,235,255,.7),inset 0 0 20px rgba(0,0,0,.5);}
+.pad svg{width:38px;height:38px;opacity:.9;}
+#btnLeft{left:16px;}
+#btnRight{right:16px;}
+#boostBtn{position:absolute;right:14px;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 124px);
+ width:74px;height:74px;border-radius:50%;pointer-events:auto;cursor:pointer;
+ background:radial-gradient(circle at 36% 30%,rgba(125,240,255,.32),rgba(8,36,48,.78) 62%,rgba(4,14,20,.92));
+ border:2px solid rgba(125,240,255,.5);
+ box-shadow:0 0 22px rgba(60,200,240,.30),inset 0 0 18px rgba(0,0,0,.6);
+ display:flex;align-items:center;justify-content:center;flex-direction:column;
+ transition:transform .08s,box-shadow .15s;}
+#boostBtn.hit{transform:scale(.92);
+ box-shadow:0 0 36px rgba(120,240,255,.9),inset 0 0 22px rgba(0,0,0,.55);}
+#boostBtn .ico{font-size:22px;line-height:1;}
+#boostBtn .txt{font-size:10px;font-weight:700;color:#cdeefb;letter-spacing:1px;}
 
-  /* boost */
-  #boostBtn{position:absolute;left:50%;transform:translateX(-50%);
-    bottom:calc(env(safe-area-inset-bottom,0px) + 22px);
-    width:78px;height:78px;border-radius:50%;pointer-events:auto;cursor:pointer;
-    background:radial-gradient(circle at 35% 30%,rgba(125,240,255,.35),rgba(10,40,52,.75) 62%,rgba(6,18,24,.9));
-    border:2px solid rgba(125,240,255,.55);box-shadow:0 0 22px rgba(60,200,240,.35),inset 0 0 18px rgba(0,0,0,.6);
-    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;
-    transition:transform .08s,box-shadow .15s,opacity .3s;opacity:0;}
-  #boostBtn.on{opacity:1;}
-  #boostBtn.hit{transform:translateX(-50%) scale(.93);
-    box-shadow:0 0 34px rgba(120,240,255,.85),inset 0 0 22px rgba(0,0,0,.55);}
-  #boostBtn.empty{border-color:rgba(120,140,150,.35);box-shadow:none;}
-  #boostBtn span.ico{font-size:22px;line-height:1;}
-  #boostBtn span.txt{font-size:10px;color:#cdeefb;font-weight:700;letter-spacing:1px;}
+/* countdown */
+#cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+ font-size:130px;font-weight:900;color:#ffe6b0;opacity:0;pointer-events:none;
+ text-shadow:0 0 40px rgba(255,150,40,.7),0 6px 20px #000;transition:opacity .25s;}
+#cd.on{opacity:1;}
+#cd.pop{animation:pop .5s ease-out;}
+@keyframes pop{0%{transform:scale(.5);opacity:.2}40%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
 
-  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:14px;text-align:center;padding:26px;
-    background:radial-gradient(120% 90% at 50% 30%,rgba(8,18,26,.55),rgba(4,8,12,.9) 70%);
-    backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
-    transition:opacity .35s;z-index:5;}
-  .screen.hide{opacity:0;pointer-events:none;}
-  h1{font-size:34px;font-weight:800;letter-spacing:1px;line-height:1.15;
-    color:#ffe2ad;text-shadow:0 0 26px rgba(255,150,40,.5),0 3px 10px #000;}
-  h1 small{display:block;font-size:13px;font-weight:400;letter-spacing:4px;color:#7fd8ea;margin-top:6px;}
-  .card{max-width:340px;width:100%;background:rgba(10,22,30,.72);border:1px solid rgba(127,216,234,.22);
-    border-radius:16px;padding:14px 16px 12px;box-shadow:0 12px 40px rgba(0,0,0,.55);}
-  .row{display:flex;align-items:center;gap:10px;font-size:14px;color:#d6e6ea;padding:6px 0;line-height:1.35;}
-  .row .k{font-size:18px;width:26px;text-align:center;color:#7fd8ea;}
-  .btn{pointer-events:auto;cursor:pointer;border:none;border-radius:14px;padding:15px 34px;
-    font-family:inherit;font-size:19px;font-weight:800;letter-spacing:1px;color:#20140a;
-    background:linear-gradient(180deg,#ffd98a,#f0a83c);
-    box-shadow:0 8px 26px rgba(240,168,60,.35),inset 0 1px 0 rgba(255,255,255,.6);}
-  .btn:active{transform:translateY(1px);}
-  .ghost{background:transparent;color:#9fc6d2;font-size:12px;font-weight:500;box-shadow:none;padding:6px;}
-  #over h1{color:#ffb9a0;text-shadow:0 0 26px rgba(255,80,40,.5),0 3px 10px #000;}
-  #overStats{display:flex;gap:22px;margin:2px 0 6px;}
-  #overStats div{text-align:center;}
-  #overStats .n{font-size:28px;font-weight:800;color:#ffe6b0;line-height:1;}
-  #overStats .l{font-size:11px;color:#93a9b0;letter-spacing:1px;margin-top:4px;}
-  #newBest{font-size:13px;color:#7df0ff;font-weight:700;height:16px;}
-  #hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 190px);
-    text-align:center;font-size:13px;color:#bcd4da;opacity:0;transition:opacity .5s;pointer-events:none;}
-  #hint.on{opacity:.95;}
-  #banner{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:24px;font-weight:800;
-    color:#9ef7b0;text-shadow:0 0 22px rgba(80,240,140,.6),0 3px 8px #000;
-    opacity:0;transition:opacity .3s;pointer-events:none;}
-  #banner.on{opacity:1;}
-  #loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    background:#060a0e;color:#7fd8ea;font-size:14px;letter-spacing:2px;z-index:9;}
+#banner{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:22px;font-weight:900;
+ text-shadow:0 0 22px rgba(80,240,140,.55),0 3px 8px #000;opacity:0;transition:opacity .25s;pointer-events:none;}
+#banner.on{opacity:1;}
+
+/* screens */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:14px;text-align:center;padding:26px 22px;
+ background:radial-gradient(120% 90% at 50% 32%,rgba(6,14,20,.62),rgba(3,6,10,.94) 72%);
+ backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:opacity .35s;z-index:5;}
+.screen.hide{opacity:0;pointer-events:none;}
+h1{font-size:33px;font-weight:900;letter-spacing:1px;line-height:1.2;color:#ffe2ad;
+ text-shadow:0 0 28px rgba(255,150,40,.45),0 3px 10px #000;}
+h1 small{display:block;font-size:12px;font-weight:400;letter-spacing:5px;color:#7fd8ea;margin-top:7px;}
+.card{max-width:330px;width:100%;background:rgba(9,20,27,.72);border:1px solid rgba(127,216,234,.18);
+ border-radius:16px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.55);}
+.row{display:flex;align-items:center;gap:10px;font-size:13.5px;color:#d6e6ea;padding:5px 0;line-height:1.4;}
+.row .k{font-size:17px;width:24px;text-align:center;color:#7fd8ea;flex:0 0 auto;}
+.btn{pointer-events:auto;cursor:pointer;border:none;border-radius:14px;padding:15px 38px;
+ font-family:inherit;font-size:19px;font-weight:900;letter-spacing:1px;color:#20140a;
+ background:linear-gradient(180deg,#ffd98a,#f0a83c);
+ box-shadow:0 8px 26px rgba(240,168,60,.32),inset 0 1px 0 rgba(255,255,255,.6);}
+.btn:active{transform:translateY(1px);}
+.stats{display:flex;gap:26px;margin:6px 0 4px;}
+.stats div{text-align:center;}
+.stats .n{font-size:22px;font-weight:900;color:#ffe6b0;line-height:1.1;}
+.stats .l{font-size:10.5px;color:#93a9b0;letter-spacing:1px;margin-top:5px;}
+#overPos{font-size:26px;font-weight:900;color:#ffd88a;line-height:1.25;
+ text-shadow:0 0 24px rgba(255,160,50,.5),0 3px 10px #000;}
+#over h1{color:#ffc7a8;}
+.note{font-size:11px;color:#7f959d;letter-spacing:.3px;}
 </style>
 </head>
 <body>
 <div id="wrap">
-  <canvas id="c"></canvas>
+<canvas id="c"></canvas>
 
-  <div id="hud">
-    <div class="panel" id="scoreBox">
-      <div id="scoreLbl">النتيجة</div>
-      <div id="scoreVal">0</div>
-      <div id="bestVal">أفضل 0</div>
+<div id="hud">
+  <div id="top">
+    <div class="blk" id="posBox">
+      <div id="posVal">٦ / ٦</div>
+      <div id="lapVal">لفة ١ / ٣</div>
     </div>
-    <div class="panel" id="speedBox">
+    <div class="blk" id="timeBox">
+      <div id="timeVal">0:00.00</div>
+      <div id="bestRow">أفضل لفة <span id="bestVal">—</span></div>
+    </div>
+    <div class="blk" id="speedBox">
       <div id="speedVal">0</div>
       <div id="speedLbl">كم/س</div>
+      <div id="nitroWrap"><div id="nitroBar"></div></div>
     </div>
-    <div id="muteBtn" title="كتم الصوت">🔈</div>
-    <div class="panel" id="goalBox">
-      <div id="overtakes">تجاوزات <b id="otCount">0</b></div>
-      <div id="goalBarWrap"><div id="goalBar"></div></div>
-      <div id="goalLbl">الهدف ٠ / ٢ كم</div>
-    </div>
-
-    <div id="boostWrap"><div id="boostBar"></div></div>
-    <div class="steer" id="btnLeft">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#bff0ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
-    </div>
-    <div class="steer" id="btnRight">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#bff0ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
-    </div>
-    <div id="boostBtn"><span class="ico">⚡</span><span class="txt">تعزيز</span></div>
-    <div id="hint"></div>
-    <div id="banner"></div>
   </div>
-
-  <div class="screen" id="start">
-    <h1>سباق القاهرة<small>بالليل</small></h1>
-    <div class="card">
-      <div class="row"><span class="k">◀▶</span><span>اضغط السهمين تحت يمين وشمال للتوجيه</span></div>
-      <div class="row"><span class="k">⚡</span><span>زر التعزيز في النص لما تحتاج سرعة زيادة</span></div>
-      <div class="row"><span class="k">🏁</span><span>عدّي أكبر عدد عربيات ووصل للهدف</span></div>
-    </div>
-    <button class="btn" id="startBtn">ابدأ السباق</button>
-    <button class="ghost" id="soundBtn">الصوت: مفتوح</button>
+  <button id="muteBtn">🔈</button>
+  <div class="pad" id="btnLeft">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#cdeefb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 L8 12 L15 19"/></svg>
   </div>
-
-  <div class="screen hide" id="over">
-    <h1>خبطة!</h1>
-    <div id="overStats">
-      <div><div class="n" id="overScore">0</div><div class="l">النتيجة</div></div>
-      <div><div class="n" id="overOt">0</div><div class="l">تجاوزات</div></div>
-      <div><div class="n" id="overSpeed">0</div><div class="l">أعلى سرعة</div></div>
-    </div>
-    <div id="newBest"></div>
-    <button class="btn" id="againBtn">العب تاني</button>
+  <div class="pad" id="btnRight">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#cdeefb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 L16 12 L9 19"/></svg>
   </div>
-
-  <div id="loading">جاري التحميل…</div>
+  <button id="boostBtn"><span class="ico">⚡</span><span class="txt">تعزيز</span></button>
 </div>
-<script src="game.js?v=8"></script>
+
+<div id="cd"></div>
+<div id="banner"></div>
+
+<div class="screen" id="start">
+  <h1>سباق القاهرة<small>CAIRO NIGHT RACE</small></h1>
+  <div class="card">
+    <div class="row"><span class="k">◀▶</span><span>زرين تحت يمين وشمال للتوجيه (أو اسحب صباعك)</span></div>
+    <div class="row"><span class="k">⚡</span><span>زر التعزيز في النص — كبسة واحدة بتزود السرعة فجأة</span></div>
+    <div class="row"><span class="k">🏁</span><span>٣ لفات ضد ٥ عربيات — المركز على الشمال</span></div>
+  </div>
+  <button class="btn" id="startBtn">ابدأ السباق</button>
+  <div class="note">شغّل الصوت 🔊 — المحرك والكاوتش والمطر كله متولّد في اللعبة</div>
+</div>
+
+<div class="screen hide" id="over">
+  <h1 id="overTitle">خلّصت السباق</h1>
+  <div id="overPos">المركز ٣ / ٦</div>
+  <div class="stats">
+    <div><div class="n" id="overTime">0:00.00</div><div class="l">الوقت الكلي</div></div>
+    <div><div class="n" id="overBest">0:00.00</div><div class="l">أفضل لفة</div></div>
+  </div>
+  <button class="btn" id="againBtn">العب تاني</button>
+</div>
+</div>
+<script src="game.js?v=9"></script>
 </body>
 </html>
