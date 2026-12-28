@@ -57,7 +57,9 @@
   const CAM_DEPTH = 1 / Math.tan((FOV / 2) * Math.PI / 180);
   const PLAYER_Z = CAM_H * CAM_DEPTH;
   const MAX_SPEED = 12000;
-  const BOOST_SPEED = 15200;
+  const TOP_KMH = 160;
+  const LANES = [-0.62, 0, 0.62];
+  const METERS = 400;
 
   const segments = [];
   let trackLength = 0;
@@ -278,9 +280,12 @@
     // tail lights
     g.save();
     g.shadowColor = 'rgba(255,60,30,0.9)'; g.shadowBlur = 20;
-    g.fillStyle = '#ff3b1f';
-    roundRect(g, 32, h - 78, 34, 18, 6); g.fill();
-    roundRect(g, w - 66, h - 78, 34, 18, 6); g.fill();
+    g.fillStyle = '#ff4a24';
+    roundRect(g, 28, h - 82, 42, 24, 7); g.fill();
+    roundRect(g, w - 70, h - 82, 42, 24, 7); g.fill();
+    g.fillStyle = '#ffd9a0';
+    roundRect(g, 30, h - 79, 38, 8, 4); g.fill();
+    roundRect(g, w - 68, h - 79, 38, 8, 4); g.fill();
     g.restore();
     // plate
     g.fillStyle = 'rgba(235,235,225,0.5)';
@@ -491,10 +496,10 @@
   function buildSprites() {
     SPR.player = makePlayerCar();
     SPR.traffic = [
-      makeTrafficCar('sedan', ['#3a4a56', '#26333c', '#141c22']),
-      makeTrafficCar('sedan', ['#6b6250', '#4a4437', '#221f19']),
-      makeTrafficCar('van', ['#4a5a52', '#33443c', '#182420']),
-      makeTrafficCar('sedan', ['#7a2a24', '#5a1d19', '#2a0d0b'])
+      makeTrafficCar('sedan', ['#6d8296', '#465c6c', '#22303a']),
+      makeTrafficCar('sedan', ['#a2937a', '#6e6250', '#2f2a22']),
+      makeTrafficCar('van', ['#7d948a', '#4d6459', '#26332d']),
+      makeTrafficCar('sedan', ['#b04a3a', '#7a2c22', '#3a1210'])
     ];
     SPR.palm = makePalm();
     SPR.lamp = makeLamp();
@@ -844,6 +849,21 @@
       drawH = hpx * frac;
     }
     if (drawH < 1) return;
+    if (sp.glow) {
+      const gw = wpx * 1.7;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.85;
+      const gr = ctx.createRadialGradient(sx, bottom - hpx * 0.42, 1, sx, bottom - hpx * 0.42, gw * 0.6);
+      gr.addColorStop(0, 'rgba(255,70,40,0.55)');
+      gr.addColorStop(0.45, 'rgba(255,40,20,0.18)');
+      gr.addColorStop(1, 'rgba(255,30,10,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.arc(sx, bottom - hpx * 0.42, gw * 0.6, 0, 7);
+      ctx.fill();
+      ctx.restore();
+    }
     if (sp.pool && SPR.pool) {
       const pw = s.w * sp.pool;
       const ph = Math.max(1.5, s.w * sp.pool * 0.30);
@@ -915,7 +935,7 @@
       if (cl) {
         for (let i = 0; i < cl.length; i++) {
           const car = cl[i];
-          drawSprite(seg, { img: car.img, off: car.off, w: 780, lift: 0, refl: true, rc: '255,60,30' });
+          drawSprite(seg, { img: car.img, off: car.off, w: 900, lift: 0, refl: true, glow: true, rc: '255,60,30' });
         }
       }
     }
@@ -1040,6 +1060,11 @@
     topKmh: 0,
     boost: 1,
     boosting: false,
+    overtakes: 0,
+    touch: false,
+    distM: 0,
+    targetM: 2000,
+    targetsDone: 0,
     crashT: 0,
     dist: 0,
     t: 0,
@@ -1062,25 +1087,63 @@
     SPR.streak_255_190_110 = SPR['streak_255,190,110'];
   }
 
+  function relZ(z) {
+    let d = z - G.position;
+    if (d < -trackLength / 2) d += trackLength;
+    if (d > trackLength / 2) d -= trackLength;
+    return d;
+  }
+  function laneBlocked(car, lane, from, to) {
+    for (let i = 0; i < cars.length; i++) {
+      const o = cars[i];
+      if (o === car || o.lane !== lane) continue;
+      const d = relZ(o.z) - relZ(car.z);
+      if (d > from && d < to) return d;
+    }
+    return -1;
+  }
+  function chooseLane(car) {
+    let best = car.lane, bestGap = -1;
+    for (let l = 0; l < LANES.length; l++) {
+      if (l === car.lane) continue;
+      if (laneBlocked(car, l, -1600, 9000) >= 0) continue;
+      let gap = 30000;
+      for (let i = 0; i < cars.length; i++) {
+        const o = cars[i];
+        if (o === car || o.lane !== l) continue;
+        const d = relZ(o.z) - relZ(car.z);
+        if (d > 0 && d < gap) gap = d;
+      }
+      if (gap > bestGap) { bestGap = gap; best = l; }
+    }
+    return best;
+  }
+
   function spawnCar(car, ahead) {
     car.z = (G.position + ahead) % trackLength;
     if (car.z < 0) car.z += trackLength;
-    car.off = rand(-0.74, 0.74);
-    if (ahead < 14000 && Math.abs(car.off - G.playerX) < 0.5) {
-      car.off = clamp(car.off + (car.off >= G.playerX ? 0.55 : -0.55), -0.78, 0.78);
+    car.lane = randi(0, LANES.length - 1);
+    car.off = LANES[car.lane];
+    if (ahead < 16000 && Math.abs(car.off - G.playerX) < 0.34) {
+      const alt = car.lane === 0 ? 1 : car.lane === LANES.length - 1 ? LANES.length - 2 : (Math.random() < 0.5 ? car.lane - 1 : car.lane + 1);
+      car.lane = alt;
+      car.off = LANES[alt];
     }
-    car.speed = MAX_SPEED * rand(0.24, 0.50) * (1 + Math.min(0.4, G.dist / 60000));
+    car.speed = MAX_SPEED * rand(0.26, 0.44);
     car.img = SPR.traffic[randi(0, SPR.traffic.length - 1)];
     car.passed = false;
+    car.think = rand(0.4, 1.4);
     return car;
   }
 
   function resetGame() {
-    G.position = 0; G.playerX = 0; G.speed = 0; G.steer = 0; G.steerTarget = 0;
+    G.position = 0; G.playerX = 0; G.speed = MAX_SPEED * 0.26; G.steer = 0; G.steerTarget = 0;
     G.score = 0; G.kmh = 0; G.topKmh = 0; G.boost = 1; G.boosting = false;
     G.crashT = 0; G.dist = 0; G.newBest = false;
+    G.overtakes = 0; G.distM = 0; G.targetM = 1500; G.targetsDone = 0;
+    G.touch = false; held.clear();
     cars.length = 0; sparks.length = 0;
-    for (let i = 0; i < 9; i++) cars.push(spawnCar({}, 13000 + i * 3200 + rand(0, 900)));
+    for (let i = 0; i < 4; i++) cars.push(spawnCar({}, 26000 + i * 5000 + rand(0, 1500)));
   }
 
   function startGame() {
@@ -1090,7 +1153,9 @@
     ui.over.classList.add('hide');
     ui.hud.classList.add('on');
     ui.boostBtn.classList.add('on');
-    hintText('اسحب يمين وشمال للتوجيه');
+    ui.btnLeft.classList.add('on');
+    ui.btnRight.classList.add('on');
+    hintText('اضغط السهمين للتوجيه — عدّي العربيات');
     setTimeout(() => { if (G.state === 'playing') hintText(''); }, 3200);
     audio.start();
   }
@@ -1122,13 +1187,16 @@
     ui.newBest.textContent = G.newBest ? 'أفضل نتيجة جديدة!' : '';
     ui.over.classList.remove('hide');
     ui.boostBtn.classList.remove('on');
+    ui.btnLeft.classList.remove('on');
+    ui.btnRight.classList.remove('on');
     hintText('');
+    if (ui.overOt) ui.overOt.textContent = G.overtakes;
   }
 
   /* ---------------- update ---------------- */
   function update(dt) {
     G.t += dt;
-    G.steer += (G.steerTarget - G.steer) * Math.min(1, dt * 13);
+    G.steer += (G.steerTarget - G.steer) * Math.min(1, dt * 5.5);
 
     if (G.state === 'playing') {
       const speedPct = G.speed / MAX_SPEED;
@@ -1136,7 +1204,7 @@
 
       // boost meter
       if (G.boosting && G.boost > 0.02) {
-        G.boost = Math.max(0, G.boost - dt * 0.42);
+        G.boost = Math.max(0, G.boost - dt * 0.30);
         if (G.boost <= 0.02) { G.boosting = false; }
       } else {
         G.boost = Math.min(1, G.boost + dt * 0.14);
@@ -1145,47 +1213,82 @@
       // centrifugal push from curves
       G.playerX -= dt * speedPct * playerSeg.curve * 0.30;
       // steering
-      G.playerX += G.steer * dt * 1.25 * (0.45 + 0.55 * speedPct);
+      G.playerX += G.steer * dt * 1.35 * (0.5 + 0.5 * speedPct);
       G.playerX = clamp(G.playerX, -2.6, 2.6);
 
       const offroad = Math.abs(G.playerX) > 1.03;
       const boostOn = G.boosting && G.boost > 0.02;
+      const coasting = !G.touch;
       let target = MAX_SPEED * (boostOn ? 1.26 : 1);
-      if (offroad) target *= 0.40;
-      const rate = boostOn ? 2.6 : (offroad ? 3.0 : 1.15);
-      G.speed += (target - G.speed) * Math.min(1, dt * rate);
+      if (coasting) target = MAX_SPEED * 0.40;
+      if (offroad) target *= 0.45;
+      if (G.speed < target) {
+        G.speed = Math.min(target, G.speed + (boostOn ? 1250 : 900) * dt);
+      } else {
+        const decel = coasting ? 1.25 : 2.0;
+        G.speed += (target - G.speed) * Math.min(1, dt * decel);
+      }
 
       G.position += G.speed * dt;
       G.dist += G.speed * dt;
       while (G.position >= trackLength) G.position -= trackLength;
-      G.kmh = G.speed / MAX_SPEED * 260;
+      G.kmh = G.speed / MAX_SPEED * TOP_KMH;
       if (G.kmh > G.topKmh) G.topKmh = G.kmh;
       G.score += G.speed * dt / 130;
 
       bgShift += -playerSeg.curve * G.speed * dt * 0.00018;
 
       // traffic
-      const wantCars = 9 + Math.min(13, Math.floor(G.dist / 9000));
+      const wantCars = 4 + Math.min(6, Math.floor(G.dist / 70000));
       for (let i = 0; i < cars.length; i++) {
         const car = cars[i];
         car.z += car.speed * dt;
         if (car.z >= trackLength) car.z -= trackLength;
-        let dz = car.z - G.position;
-        if (dz < -trackLength / 2) dz += trackLength;
-        if (dz > trackLength / 2) dz -= trackLength;
-        if (dz < -2200 || dz > 32000) spawnCar(car, rand(15000, 28000));
-        // collision
-        let dz2 = car.z - G.position;
-        if (dz2 < -trackLength / 2) dz2 += trackLength;
-        if (dz2 > trackLength / 2) dz2 -= trackLength;
-        if (!window.__g.invincible && dz2 > -420 && dz2 < 620 && Math.abs(car.off - G.playerX) < 0.36) { crash(); return; }
-        if (dz2 < -420 && !car.passed && Math.abs(car.off - G.playerX) < 0.72) {
-          car.passed = true; G.score += 20;
+        if (relZ(car.z) < -2600 || relZ(car.z) > 42000) { spawnCar(car, rand(26000, 40000)); continue; }
+
+        car.think -= dt;
+        if (car.think <= 0) {
+          car.think = rand(1.0, 2.0);
+          if (laneBlocked(car, car.lane, 0, 9000) >= 0) {
+            let blockedBy = null;
+            for (let k = 0; k < cars.length; k++) {
+              const o = cars[k];
+              if (o === car || o.lane !== car.lane) continue;
+              const d = relZ(o.z) - relZ(car.z);
+              if (d > 0 && d < 9000) { blockedBy = o; break; }
+            }
+            if (!blockedBy || blockedBy.speed < car.speed - 200) {
+              const l = chooseLane(car);
+              if (l !== car.lane) car.lane = l;
+            }
+          }
+        }
+        const goal = LANES[car.lane];
+        if (Math.abs(goal - car.off) > 0.004) {
+          car.off += clamp(goal - car.off, -dt * 0.9, dt * 0.9);
+        } else {
+          car.off = goal;
+        }
+
+        const dz2 = relZ(car.z);
+        if (!window.__g.invincible && dz2 > -420 && dz2 < 700 && Math.abs(car.off - G.playerX) < 0.36) { crash(); return; }
+        if (dz2 < -520 && !car.passed) {
+          car.passed = true;
+          G.overtakes++;
+          G.score += 60;
         }
         if (dz2 > 0) car.passed = false;
       }
-      if (cars.length < wantCars) cars.push(spawnCar({}, rand(16000, 30000)));
-      if (cars.length > wantCars + 4) cars.pop();
+      if (cars.length < wantCars) cars.push(spawnCar({}, rand(26000, 40000)));
+      if (cars.length > wantCars + 3) cars.pop();
+
+      G.distM = G.dist / METERS;
+      if (G.distM >= G.targetM) {
+        G.targetsDone++;
+        G.targetM += 1500;
+        G.score += 500;
+        banner('الهدف اتحقق!');
+      }
     }
 
     if (G.state === 'crash') {
@@ -1253,8 +1356,12 @@
         const a = new AC();
         this.ctx = a;
         const master = a.createGain();
-        master.gain.value = 0.5;
-        master.connect(a.destination);
+        master.gain.value = 0.9;
+        const an = a.createAnalyser();
+        an.fftSize = 512;
+        master.connect(an);
+        an.connect(a.destination);
+        this.analyser = an;
         // engine
         const o1 = a.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 70;
         const o2 = a.createOscillator(); o2.type = 'square'; o2.frequency.value = 35;
@@ -1269,12 +1376,15 @@
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
         const src = a.createBufferSource(); src.buffer = buf; src.loop = true;
         const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 0.6;
-        const ng = a.createGain(); ng.gain.value = 0.035;
+        const ng = a.createGain(); ng.gain.value = 0.055;
         src.connect(bp); bp.connect(ng); ng.connect(master);
         src.start();
         this.nodes = { o1, o2, lp, eg, ng, bp, master };
+        this.master = master;
+        this.noise = buf;
         this.ready = true;
-        eg.gain.setTargetAtTime(0.16, a.currentTime, 0.4);
+        this.startMusic();
+        eg.gain.setTargetAtTime(0.30, a.currentTime, 0.3);
         this.resume();
       } catch (e) { this.ready = false; }
     },
@@ -1284,10 +1394,10 @@
       const a = this.ctx;
       const p = clamp(kmh / 260, 0, 1.35);
       try {
-        this.nodes.o1.frequency.setTargetAtTime(58 + p * 128, a.currentTime, 0.08);
-        this.nodes.o2.frequency.setTargetAtTime(29 + p * 64, a.currentTime, 0.08);
+        this.nodes.o1.frequency.setTargetAtTime(70 + p * 150, a.currentTime, 0.08);
+        this.nodes.o2.frequency.setTargetAtTime(35 + p * 75, a.currentTime, 0.08);
         this.nodes.lp.frequency.setTargetAtTime(420 + p * 1500 + (boosting ? 700 : 0), a.currentTime, 0.1);
-        this.nodes.eg.gain.setTargetAtTime(G.state === 'playing' ? 0.13 + p * 0.07 : 0.03, a.currentTime, 0.15);
+        this.nodes.eg.gain.setTargetAtTime(G.state === 'playing' ? 0.26 + p * 0.12 : 0.06, a.currentTime, 0.15);
       } catch (e) {}
     },
     crash() {
@@ -1304,6 +1414,86 @@
         s.connect(f); f.connect(g); g.connect(a.destination);
         s.start();
       } catch (e) {}
+    },
+    startMusic() {
+      if (!this.ctx || this.musicTimer) return;
+      const a = this.ctx;
+      this.musicGain = a.createGain();
+      this.musicGain.gain.value = 0.34;
+      this.musicGain.connect(this.master);
+      this.musicNext = a.currentTime + 0.15;
+      this.musicStep = 0;
+      const self = this;
+      this.musicTimer = setInterval(function () { self.scheduleMusic(); }, 110);
+    },
+    scheduleMusic() {
+      if (!this.ctx || !this.musicGain) return;
+      const a = this.ctx;
+      const stepDur = 60 / 98 / 4;
+      let guard = 0;
+      while (this.musicNext < a.currentTime + 0.3 && guard++ < 24) {
+        this.playStep(this.musicStep % 32, this.musicNext);
+        this.musicNext += stepDur;
+        this.musicStep++;
+      }
+    },
+    playStep(i, t) {
+      const a = this.ctx, out = this.musicGain;
+      if (!out) return;
+      if (i % 8 === 0 || i === 14) {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(145, t);
+        o.frequency.exponentialRampToValueAtTime(46, t + 0.13);
+        g.gain.setValueAtTime(0.85, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        o.connect(g); g.connect(out);
+        o.start(t); o.stop(t + 0.26);
+      }
+      if (i % 2 === 0 && this.noise) {
+        const src = a.createBufferSource(); src.buffer = this.noise;
+        const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500;
+        const g = a.createGain();
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+        src.connect(hp); hp.connect(g); g.connect(out);
+        src.start(t); src.stop(t + 0.06);
+      }
+      if (i % 8 === 0 || i === 6 || i === 11) {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = 'triangle';
+        o.frequency.value = i === 6 ? 174.6 : 146.8;
+        g.gain.setValueAtTime(0.34, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+        o.connect(g); g.connect(out);
+        o.start(t); o.stop(t + 0.32);
+      }
+      const SCALE = [293.66, 311.13, 369.99, 392.00, 440.00, 466.16, 523.25, 587.33];
+      const MEL = [4, -1, 3, 2, 0, -1, 2, 3, 4, 5, 4, 3, 2, -1, 3, -1,
+                   4, 4, 5, 6, 5, 4, 3, 2, 1, 0, 2, 1, 0, -1, -1, -1];
+      const n = MEL[i];
+      if (n >= 0) {
+        const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+        o.type = 'sawtooth';
+        o.frequency.value = SCALE[n];
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(2600, t);
+        lp.frequency.exponentialRampToValueAtTime(700, t + 0.22);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(0.13, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+        o.connect(lp); lp.connect(g); g.connect(out);
+        o.start(t); o.stop(t + 0.28);
+      }
+    },
+    level() {
+      if (!this.analyser) return 0;
+      const n = this.analyser.fftSize;
+      const buf = new Uint8Array(n);
+      this.analyser.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < n; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+      return Math.sqrt(sum / n);
     },
     toggle() {
       this.on = !this.on;
@@ -1336,8 +1526,25 @@
     startBtn: document.getElementById('startBtn'),
     againBtn: document.getElementById('againBtn'),
     soundBtn: document.getElementById('soundBtn'),
-    loading: document.getElementById('loading')
+    loading: document.getElementById('loading'),
+    btnLeft: document.getElementById('btnLeft'),
+    btnRight: document.getElementById('btnRight'),
+    otCount: document.getElementById('otCount'),
+    goalBar: document.getElementById('goalBar'),
+    goalLbl: document.getElementById('goalLbl'),
+    overOt: document.getElementById('overOt'),
+    banner: document.getElementById('banner'),
+    muteBtn: document.getElementById('muteBtn')
   };
+
+  let bannerTimer = null;
+  function banner(t) {
+    if (!ui.banner) return;
+    ui.banner.textContent = t;
+    ui.banner.classList.add('on');
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { ui.banner.classList.remove('on'); }, 1600);
+  }
 
   let hintTimer = null;
   function hintText(t) {
@@ -1355,14 +1562,22 @@
     ui.speedVal.textContent = Math.round(G.kmh);
     ui.boostBar.style.width = (G.boost * 100).toFixed(1) + '%';
     ui.boostBtn.classList.toggle('empty', G.boost < 0.12);
+    if (ui.otCount) ui.otCount.textContent = G.overtakes;
+    if (ui.goalBar) ui.goalBar.style.width = clamp(G.distM / G.targetM * 100, 0, 100).toFixed(1) + '%';
+    if (ui.goalLbl) ui.goalLbl.textContent = 'الهدف ' + Math.round(G.distM) + ' / ' + G.targetM + ' م';
   }
 
   /* ---------------- input ---------------- */
   let ptr = null;
+  const held = new Set();
+  function hold(id) { held.add(id); G.touch = true; }
+  function release(id) { held.delete(id); if (!held.size) G.touch = false; }
   function pDown(e) {
     if (G.state !== 'playing') return;
-    if (e.target && e.target.closest && e.target.closest('#boostBtn')) return;
+    if (e.target && e.target.closest && (e.target.closest('#boostBtn') || e.target.closest('.steer'))) return;
+    audio.resume();
     ptr = { id: e.pointerId, startX: e.clientX, zone: e.clientX < W * 0.34 ? -1 : e.clientX > W * 0.66 ? 1 : 0 };
+    hold(e.pointerId);
     G.steerTarget = ptr.zone * 0.9;
   }
   function pMove(e) {
@@ -1372,33 +1587,73 @@
   }
   function pUp(e) {
     if (ptr && e.pointerId === ptr.id) { ptr = null; G.steerTarget = 0; }
+    release(e.pointerId);
   }
   window.addEventListener('pointerdown', pDown, { passive: true });
   window.addEventListener('pointermove', pMove, { passive: true });
   window.addEventListener('pointerup', pUp, { passive: true });
   window.addEventListener('pointercancel', pUp, { passive: true });
 
+  function bindSteer(el, dir) {
+    if (!el) return;
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.add('hit');
+      hold(e.pointerId);
+      if (G.state === 'playing') G.steerTarget = dir;
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    var up = function (e) {
+      el.classList.remove('hit');
+      if (e && e.pointerId !== undefined) release(e.pointerId);
+      if ((dir < 0 && G.steerTarget < 0) || (dir > 0 && G.steerTarget > 0)) G.steerTarget = 0;
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+  bindSteer(ui.btnLeft, -1);
+  bindSteer(ui.btnRight, 1);
+
   ui.boostBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (G.state !== 'playing') return;
     G.boosting = true;
+    hold(e.pointerId);
     ui.boostBtn.classList.add('hit');
   });
-  const boostOff = () => { G.boosting = false; ui.boostBtn.classList.remove('hit'); };
+  const boostOff = (e) => {
+    G.boosting = false;
+    ui.boostBtn.classList.remove('hit');
+    if (e && e.pointerId !== undefined) release(e.pointerId);
+  };
   ui.boostBtn.addEventListener('pointerup', boostOff);
   ui.boostBtn.addEventListener('pointercancel', boostOff);
   ui.boostBtn.addEventListener('pointerleave', boostOff);
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { G.steerTarget = -1; e.preventDefault(); }
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { G.steerTarget = 1; e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { G.steerTarget = -1; G.touch = true; e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { G.steerTarget = 1; G.touch = true; e.preventDefault(); }
     if (e.key === ' ' || e.key === 'Shift') { G.boosting = true; e.preventDefault(); }
     if (e.key === 'Enter' && (G.state === 'menu' || G.state === 'over')) startGame();
   });
   window.addEventListener('keyup', (e) => {
-    if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].indexOf(e.key) >= 0) G.steerTarget = 0;
+    if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].indexOf(e.key) >= 0) { G.steerTarget = 0; G.touch = held.size > 0; }
     if (e.key === ' ' || e.key === 'Shift') G.boosting = false;
   });
+
+  if (ui.muteBtn) {
+    ui.muteBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const on = audio.toggle();
+      ui.muteBtn.textContent = on ? '🔈' : '🔇';
+      ui.muteBtn.classList.toggle('off', !on);
+      if (ui.soundBtn) ui.soundBtn.textContent = on ? 'الصوت: مفتوح' : 'الصوت: مقفول';
+      if (on) audio.start();
+    });
+  }
 
   ui.startBtn.addEventListener('click', () => { audio.resume(); startGame(); });
   ui.againBtn.addEventListener('click', () => { audio.resume(); startGame(); });
@@ -1458,6 +1713,13 @@
     get carCount() { return cars.length; },
     get fps() { return fpsAvg; },
     get topKmh() { return G.topKmh; },
+    get overtakes() { return G.overtakes; },
+    get distM() { return G.distM; },
+    get targetM() { return G.targetM; },
+    audioLevel() { return audio.level(); },
+    audioReady() { return audio.ready; },
+    musicOn() { return !!audio.musicTimer; },
+    get touch() { return G.touch; },
     get best() { return G.best; },
     start: startGame,
     crash: crash,
