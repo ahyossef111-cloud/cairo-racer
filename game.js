@@ -1626,6 +1626,27 @@ function banner(text, color) {
   bannerTimer = setTimeout(function () { ui.banner.classList.remove('on'); }, 1400);
 }
 
+function onTap(el, fn) {
+  if (!el) return;
+  var last = 0;
+  function fire(e) {
+    if (e && e.cancelable) e.preventDefault();
+    var now = Date.now();
+    if (now - last < 320) return;
+    last = now;
+    try { unlockAudio(); } catch (err) {}
+    fn(e);
+  }
+  el.addEventListener('pointerdown', fire, { passive: false });
+  el.addEventListener('touchstart', fire, { passive: false });
+  el.addEventListener('click', function (e) { e.preventDefault(); }, false);
+}
+
+function startGame() {
+  try { unlockAudio(); } catch (e) {}
+  resetRace();
+}
+
 function bindUI() {
   ui.hud = $('hud');
   ui.cd = $('cd');
@@ -1643,44 +1664,56 @@ function bindUI() {
   ui.muteBtn = $('muteBtn');
 
   function hold(el, key) {
+    if (!el) return;
+    var active = false;
     function down(e) {
-      e.preventDefault();
+      if (e && e.cancelable) e.preventDefault();
+      if (active) return;
+      active = true;
       input[key] = true;
       el.classList.add('hit');
-      unlockAudio();
+      try { unlockAudio(); } catch (err) {}
     }
     function up(e) {
-      if (e) e.preventDefault();
+      if (e && e.cancelable) e.preventDefault();
+      active = false;
       input[key] = false;
       el.classList.remove('hit');
     }
-    el.addEventListener('pointerdown', down);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
-    el.addEventListener('pointerleave', up);
+    el.addEventListener('pointerdown', down, { passive: false });
+    el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('pointerup', up, { passive: false });
+    el.addEventListener('pointercancel', up, { passive: false });
+    el.addEventListener('pointerleave', up, { passive: false });
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   hold($('btnLeft'), 'left');
   hold($('btnRight'), 'right');
   hold($('boostBtn'), 'boost');
 
-  // drag anywhere to steer
-  canvas.addEventListener('pointerdown', function (e) {
-    unlockAudio();
-    input.dragging = true; input.dragX = e.clientX; input.dragSteer = 0;
-  });
-  canvas.addEventListener('pointermove', function (e) {
+  // drag anywhere on the road to steer (pointer + touch)
+  function cDown(x) {
+    input.dragging = true; input.dragX = x; input.dragSteer = 0;
+    if (G.phase === 'menu') startGame();
+  }
+  function cMove(x) {
     if (!input.dragging) return;
-    var d = (e.clientX - input.dragX) / (window.innerWidth * 0.18);
-    input.dragSteer = clamp(d, -1, 1);
-  });
-  function endDrag() { input.dragging = false; input.dragSteer = 0; }
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('pointerleave', endDrag);
+    input.dragSteer = clamp((x - input.dragX) / (window.innerWidth * 0.18), -1, 1);
+  }
+  function cUp() { input.dragging = false; input.dragSteer = 0; }
+  canvas.addEventListener('pointerdown', function (e) { if (e.cancelable) e.preventDefault(); cDown(e.clientX); }, { passive: false });
+  canvas.addEventListener('pointermove', function (e) { cMove(e.clientX); }, { passive: false });
+  canvas.addEventListener('pointerup', cUp);
+  canvas.addEventListener('pointercancel', cUp);
+  canvas.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); cDown(e.touches[0].clientX); }, { passive: false });
+  canvas.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); cMove(e.touches[0].clientX); }, { passive: false });
+  canvas.addEventListener('touchend', function (e) { if (e.cancelable) e.preventDefault(); cUp(); }, { passive: false });
+  canvas.addEventListener('touchcancel', cUp);
 
   window.addEventListener('keydown', function (e) {
-    unlockAudio();
+    try { unlockAudio(); } catch (err) {}
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = true;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = true;
     if (e.key === ' ' || e.key === 'Shift') { input.boost = true; e.preventDefault(); }
@@ -1691,22 +1724,26 @@ function bindUI() {
     if (e.key === ' ' || e.key === 'Shift') input.boost = false;
   });
 
-  $('startBtn').addEventListener('click', function () {
-    unlockAudio();
-    resetRace();
-  });
-  $('againBtn').addEventListener('click', function () {
-    unlockAudio();
-    resetRace();
-  });
-  ui.muteBtn.addEventListener('click', function () {
-    unlockAudio();
+  // start / restart / mute: touch first, click as a fallback
+  onTap($('startBtn'), startGame);
+  onTap($('start'), startGame);
+  onTap($('againBtn'), startGame);
+  onTap(ui.muteBtn, function () {
     var m = AU.setMuted(!AU.muted);
     ui.muteBtn.textContent = m ? '🔇' : '🔈';
     ui.muteBtn.classList.toggle('off', m);
   });
 
-  // keep the boost flag in sync with the button / key
+  // never let the page zoom, scroll or rubber-band while playing
+  document.addEventListener('touchmove', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
   setInterval(function () { G.boosting = input.boost && G.phase === 'race'; }, 40);
 }
 
