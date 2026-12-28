@@ -703,10 +703,11 @@
     BG.canvas = c; BG.w = bw; BG.h = bh; BG.horizon = horizon;
 
     // --- gradients ---
-    fogGrad = ctx.createLinearGradient(0, horizon - H * 0.06, 0, horizon + H * 0.17);
-    fogGrad.addColorStop(0, 'rgba(46,64,72,0.78)');
-    fogGrad.addColorStop(0.45, 'rgba(28,44,52,0.42)');
-    fogGrad.addColorStop(1, 'rgba(12,22,28,0)');
+    fogGrad = ctx.createLinearGradient(0, horizon - H * 0.20, 0, horizon + H * 0.22);
+    fogGrad.addColorStop(0, 'rgba(64,82,88,0)');
+    fogGrad.addColorStop(0.42, 'rgba(70,88,92,0.55)');
+    fogGrad.addColorStop(0.55, 'rgba(26,40,48,0.80)');
+    fogGrad.addColorStop(1, 'rgba(14,24,30,0)');
 
     sheenGrad = ctx.createLinearGradient(0, horizon, 0, H);
     sheenGrad.addColorStop(0, 'rgba(170,210,225,0.20)');
@@ -731,7 +732,7 @@
     let b = 0;
     for (let i = 30; i < segments.length - 10; i += 24) {
       const side = (Math.floor(i / 24) % 3 === 2) ? 1 : -1;
-      push(i, { img: SPR.buildings[b++ % SPR.buildings.length], off: side * rand(2.05, 2.5), w: rand(4200, 5400), lift: 0, refl: false, pool: 2.6 });
+      push(i, { img: SPR.buildings[b++ % SPR.buildings.length], off: side * rand(2.05, 2.5), w: rand(4200, 5400), lift: 0, refl: false, pool: 1.9 });
       if (Math.random() < 0.45) push(i + 1, { img: SPR.buildings[b++ % SPR.buildings.length], off: side * rand(3.2, 4.0), w: rand(4200, 5600), lift: 0, refl: false });
     }
     for (let i = 40; i < segments.length - 10; i += 22) {
@@ -740,7 +741,7 @@
     }
     for (let i = 18; i < segments.length - 10; i += 16) {
       const side = (Math.floor(i / 16) % 2 === 0) ? -1 : 1;
-      push(i, { img: SPR.lamp, off: side * 1.22, w: 190, lift: 0, refl: true, pool: 1.0, rc: '255,190,110' });
+      push(i, { img: SPR.lamp, off: side * 1.07, w: 190, lift: 0, refl: true, pool: 1.25, rc: '255,190,110' });
     }
     for (let i = 70; i < segments.length - 10; i += 150) {
       push(i, { img: SPR.billboards[i % SPR.billboards.length], off: -1.62, w: 2400, lift: 520, refl: true, rc: '255,150,90' });
@@ -751,9 +752,9 @@
   const rain = [];
   function buildRain() {
     rain.length = 0;
-    const n = Math.round(clamp(W * H / 8200, 40, 130));
+    const n = Math.round(clamp(W * H / 6200, 60, 170));
     for (let i = 0; i < n; i++) {
-      rain.push({ x: Math.random() * W, y: Math.random() * H, l: rand(9, 26), s: rand(520, 1150), a: rand(0.07, 0.28) });
+      rain.push({ x: Math.random() * W, y: Math.random() * H, l: rand(14, 34), s: rand(620, 1300), a: rand(0.14, 0.42) });
     }
   }
 
@@ -848,7 +849,7 @@
       if (pw > 3) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.42;
         ctx.drawImage(SPR.pool, s.x - pw / 2, bottom - ph * 0.62, pw, ph);
         ctx.restore();
       }
@@ -896,7 +897,7 @@
 
     // fog at horizon
     ctx.fillStyle = fogGrad;
-    ctx.fillRect(0, BG.horizon - H * 0.06, W, H * 0.23);
+    ctx.fillRect(0, BG.horizon - H * 0.20, W, H * 0.42);
 
     // sprites, far to near
     for (let n = DRAW_DIST - 1; n > 0; n--) {
@@ -974,12 +975,12 @@
   function drawPlayer() {
     const img = SPR.player;
     if (!img) return;
-    const baseW = Math.min(W * 0.44, H * 0.30);
+    const baseW = Math.min(W * 0.55, H * 0.34);
     const wpx = baseW * (1 + (G.speed / MAX_SPEED) * 0.03);
     const hpx = wpx * (img.height / img.width);
     const cx = W / 2 + G.steer * W * 0.045 + G.playerX * W * 0.035;
     const bob = Math.sin(G.t * 22) * (G.speed / MAX_SPEED) * 1.6 + (G.state === 'crash' ? Math.sin(G.t * 40) * 6 : 0);
-    const cy = H * 0.90 + bob;
+    const cy = H * 0.885 + bob;
     ctx.save();
     if (G.state === 'crash') {
       ctx.translate(cx, cy);
@@ -992,23 +993,24 @@
     }
     ctx.drawImage(img, cx - wpx / 2, cy - hpx, wpx, hpx);
     ctx.restore();
+    drawStreak(cx, cy - hpx * 0.02, wpx * 0.42, hpx * 0.55, '255,60,30', 0.30);
     // tail light glow on road
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const gx = cx, gy = cy - hpx * 0.22;
-    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, wpx * 0.85);
-    gg.addColorStop(0, 'rgba(255,70,40,0.30)');
+    const gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, wpx * 0.62);
+    gg.addColorStop(0, 'rgba(255,70,40,0.20)');
     gg.addColorStop(1, 'rgba(255,40,20,0)');
     ctx.fillStyle = gg;
-    ctx.beginPath(); ctx.ellipse(gx, gy, wpx * 0.85, wpx * 0.4, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, gy, wpx * 0.62, wpx * 0.26, 0, 0, 7); ctx.fill();
     ctx.restore();
   }
 
   function drawRain() {
     const slant = 0.18 + (G.speed / MAX_SPEED) * 0.42;
     ctx.save();
-    ctx.strokeStyle = 'rgba(200,225,240,0.5)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(205,230,245,0.85)';
+    ctx.lineWidth = 1.2;
     for (let i = 0; i < rain.length; i++) {
       const d = rain[i];
       ctx.globalAlpha = d.a;
@@ -1172,7 +1174,7 @@
         let dz2 = car.z - G.position;
         if (dz2 < -trackLength / 2) dz2 += trackLength;
         if (dz2 > trackLength / 2) dz2 -= trackLength;
-        if (dz2 > -420 && dz2 < 620 && Math.abs(car.off - G.playerX) < 0.36) { crash(); return; }
+        if (!window.__g.invincible && dz2 > -420 && dz2 < 620 && Math.abs(car.off - G.playerX) < 0.36) { crash(); return; }
         if (dz2 < -420 && !car.passed && Math.abs(car.off - G.playerX) < 0.72) {
           car.passed = true; G.score += 20;
         }
@@ -1455,6 +1457,7 @@
     get best() { return G.best; },
     start: startGame,
     crash: crash,
+    invincible: false,
     steer(v) { G.steerTarget = v; },
     boostOn(v) { G.boosting = !!v; },
     carInfo() { return cars.map(function (c) { return { off: c.off, dz: c.z - G.position }; }); },
