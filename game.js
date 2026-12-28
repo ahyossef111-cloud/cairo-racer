@@ -53,7 +53,7 @@
   const RUMBLE = 3;
   const CAM_H = 1100;
   const FOV = 100;
-  const DRAW_DIST = 240;
+  const DRAW_DIST = 190;
   const CAM_DEPTH = 1 / Math.tan((FOV / 2) * Math.PI / 180);
   const PLAYER_Z = CAM_H * CAM_DEPTH;
   const MAX_SPEED = 12000;
@@ -103,14 +103,14 @@
     skyMid: '#0d1a22',
     skyLow: '#26343a',
     skyWarm: '#5c4430',
-    groundA: '#070b0f',
-    groundB: '#090e13',
-    roadA: '#10161c',
-    roadB: '#0d1318',
-    rumbleA: '#1a222a',
-    rumbleB: '#c9a24d',
-    lane: 'rgba(210,222,228,0.62)',
-    edge: 'rgba(120,214,232,0.30)',
+    groundA: '#0a1015',
+    groundB: '#0c1319',
+    roadA: '#1b242c',
+    roadB: '#171f26',
+    rumbleA: '#27313a',
+    rumbleB: '#e0b768',
+    lane: 'rgba(228,238,244,0.72)',
+    edge: 'rgba(150,228,242,0.40)',
     fog: 'rgba(14,26,34,0.92)'
   };
   const ARABIC_FONT = '"Noto Kufi Arabic","Noto Naskh Arabic","Cairo","Tajawal","Amiri","DejaVu Sans",Tahoma,sans-serif';
@@ -159,10 +159,10 @@
     body.bezierCurveTo(360, 264, 100, 264, 56, 246);
     body.closePath();
     const bg = g.createLinearGradient(0, 96, 0, 268);
-    bg.addColorStop(0, '#c62a18');
-    bg.addColorStop(0.34, '#a51d12');
-    bg.addColorStop(0.72, '#7d130c');
-    bg.addColorStop(1, '#4a0a07');
+    bg.addColorStop(0, '#e63a20');
+    bg.addColorStop(0.30, '#c02414');
+    bg.addColorStop(0.70, '#8e1710');
+    bg.addColorStop(1, '#5a0d08');
     g.fillStyle = bg;
     g.fill(body);
 
@@ -330,12 +330,13 @@
     const w = 180, h = 560, c = mk(w, h), g = c.getContext('2d');
     const bx = w * 0.62;
     // halo
-    const hg = g.createRadialGradient(bx - 6, 74, 2, bx - 6, 74, 92);
-    hg.addColorStop(0, 'rgba(255,206,120,0.95)');
-    hg.addColorStop(0.22, 'rgba(255,178,70,0.42)');
+    const hg = g.createRadialGradient(bx - 6, 74, 2, bx - 6, 74, 120);
+    hg.addColorStop(0, 'rgba(255,225,160,1)');
+    hg.addColorStop(0.18, 'rgba(255,196,96,0.62)');
+    hg.addColorStop(0.5, 'rgba(255,170,60,0.18)');
     hg.addColorStop(1, 'rgba(255,150,40,0)');
     g.fillStyle = hg;
-    g.beginPath(); g.arc(bx - 6, 74, 92, 0, 7); g.fill();
+    g.beginPath(); g.arc(bx - 6, 74, 120, 0, 7); g.fill();
     // pole
     g.fillStyle = '#0e1216';
     g.fillRect(bx - 5, 90, 10, h - 90);
@@ -379,7 +380,7 @@
     const cellW = w / cols, cellH = (h - 220) / rows;
     for (let r = 0; r < rows; r++) {
       for (let col = 0; col < cols; col++) {
-        const lit = Math.random() < 0.62;
+        const lit = Math.random() < 0.74;
         const x = col * cellW + cellW * 0.22;
         const y = 26 + r * cellH + cellH * 0.18;
         const ww = cellW * 0.56, hh = cellH * 0.5;
@@ -388,7 +389,7 @@
           const col2 = warm > 0.78 ? 'rgba(150,225,235,0.95)' : warm > 0.4 ? 'rgba(255,196,110,0.95)' : 'rgba(255,170,80,0.95)';
           g.save();
           g.shadowColor = warm > 0.78 ? 'rgba(120,220,240,0.55)' : 'rgba(255,170,70,0.55)';
-          g.shadowBlur = 16;
+          g.shadowBlur = 20;
           g.fillStyle = col2;
           g.fillRect(x, y, ww, hh);
           g.restore();
@@ -439,7 +440,7 @@
       g.strokeStyle = sign.c; g.lineWidth = 3; g.globalAlpha = 0.85;
       roundRect(g, 14, sy, w - 28, sh2, 8); g.stroke(); g.globalAlpha = 1;
       g.save();
-      g.shadowColor = sign.c; g.shadowBlur = 26;
+      g.shadowColor = sign.c; g.shadowBlur = 34;
       g.fillStyle = sign.c;
       g.direction = 'rtl';
       g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -505,6 +506,16 @@
       makeBillboard('أهلًا بالقاهرة', '#ff9a4d'),
       makeBillboard('النيل', '#57e0c8')
     ];
+    // light pool on wet road
+    SPR.pool = mk(128, 64);
+    const pg = SPR.pool.getContext('2d');
+    const prg = pg.createRadialGradient(64, 32, 2, 64, 32, 62);
+    prg.addColorStop(0, 'rgba(255,205,130,0.65)');
+    prg.addColorStop(0.45, 'rgba(255,170,80,0.22)');
+    prg.addColorStop(1, 'rgba(255,150,50,0)');
+    pg.fillStyle = prg;
+    pg.fillRect(0, 0, 128, 64);
+
     // reflection streak
     SPR.streak = mk(32, 128);
     const sg = SPR.streak.getContext('2d');
@@ -517,7 +528,7 @@
 
   /* ---------------- static background ---------------- */
   const BG = { canvas: null, w: 0, h: 0, horizon: 0 };
-  let fogGrad = null, sheenGrad = null, vignette = null;
+  let fogGrad = null, sheenGrad = null, vignette = null, ambientGrad = null;
 
   function drawMinaret(g, x, baseY, hgt, col) {
     const wdt = Math.max(3, hgt * 0.045);
@@ -588,14 +599,21 @@
     const g = c.getContext('2d');
     const horizon = Math.round(H * 0.5);
     const sky = g.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#03070b');
-    sky.addColorStop(0.35, '#0a161e');
-    sky.addColorStop(0.68, '#152630');
-    sky.addColorStop(0.88, '#2c3a3c');
-    sky.addColorStop(1, '#4a4438');
+    sky.addColorStop(0, '#050b11');
+    sky.addColorStop(0.32, '#0f1f29');
+    sky.addColorStop(0.62, '#22343e');
+    sky.addColorStop(0.84, '#42504f');
+    sky.addColorStop(1, '#7a6446');
     g.fillStyle = sky;
     g.fillRect(0, 0, bw, horizon + 4);
 
+    // city glow
+    const cg3 = g.createRadialGradient(bw * 0.55, horizon, 10, bw * 0.55, horizon, W * 0.85);
+    cg3.addColorStop(0, 'rgba(255,180,100,0.34)');
+    cg3.addColorStop(0.35, 'rgba(220,150,90,0.14)');
+    cg3.addColorStop(1, 'rgba(180,120,80,0)');
+    g.fillStyle = cg3;
+    g.fillRect(0, horizon - W * 0.85, bw, W * 0.85);
     // stars
     for (let i = 0; i < 90; i++) {
       const x = Math.random() * bw, y = Math.random() * horizon * 0.55;
@@ -647,8 +665,8 @@
       const rows = Math.max(2, Math.floor(bht / 11));
       for (let r = 0; r < rows; r++) {
         for (let cc = 0; cc < cols; cc++) {
-          if (Math.random() < 0.45) {
-            g.fillStyle = Math.random() < 0.75 ? 'rgba(255,190,110,0.75)' : 'rgba(140,220,235,0.7)';
+          if (Math.random() < 0.58) {
+            g.fillStyle = Math.random() < 0.75 ? 'rgba(255,196,120,0.95)' : 'rgba(150,225,240,0.9)';
             g.fillRect(x + 3 + cc * (bwd - 6) / cols, baseY - bht + 4 + r * (bht - 8) / rows, 2.2, 2.6);
           }
         }
@@ -686,14 +704,18 @@
 
     // --- gradients ---
     fogGrad = ctx.createLinearGradient(0, horizon - H * 0.06, 0, horizon + H * 0.17);
-    fogGrad.addColorStop(0, 'rgba(30,46,54,0.95)');
-    fogGrad.addColorStop(0.45, 'rgba(20,34,42,0.62)');
+    fogGrad.addColorStop(0, 'rgba(46,64,72,0.78)');
+    fogGrad.addColorStop(0.45, 'rgba(28,44,52,0.42)');
     fogGrad.addColorStop(1, 'rgba(12,22,28,0)');
 
     sheenGrad = ctx.createLinearGradient(0, horizon, 0, H);
-    sheenGrad.addColorStop(0, 'rgba(150,200,220,0.10)');
-    sheenGrad.addColorStop(0.35, 'rgba(120,170,190,0.045)');
+    sheenGrad.addColorStop(0, 'rgba(170,210,225,0.20)');
+    sheenGrad.addColorStop(0.30, 'rgba(140,180,200,0.09)');
     sheenGrad.addColorStop(1, 'rgba(90,140,160,0.0)');
+
+    ambientGrad = ctx.createLinearGradient(0, H * 0.58, 0, H);
+    ambientGrad.addColorStop(0, 'rgba(255,150,60,0)');
+    ambientGrad.addColorStop(1, 'rgba(255,150,60,0.07)');
 
     vignette = ctx.createRadialGradient(W / 2, H * 0.55, H * 0.25, W / 2, H * 0.55, H * 0.95);
     vignette.addColorStop(0, 'rgba(0,0,0,0)');
@@ -709,7 +731,7 @@
     let b = 0;
     for (let i = 30; i < segments.length - 10; i += 24) {
       const side = (Math.floor(i / 24) % 3 === 2) ? 1 : -1;
-      push(i, { img: SPR.buildings[b++ % SPR.buildings.length], off: side * rand(2.05, 2.5), w: rand(4200, 5400), lift: 0, refl: false });
+      push(i, { img: SPR.buildings[b++ % SPR.buildings.length], off: side * rand(2.05, 2.5), w: rand(4200, 5400), lift: 0, refl: false, pool: 2.6 });
       if (Math.random() < 0.45) push(i + 1, { img: SPR.buildings[b++ % SPR.buildings.length], off: side * rand(3.2, 4.0), w: rand(4200, 5600), lift: 0, refl: false });
     }
     for (let i = 40; i < segments.length - 10; i += 22) {
@@ -718,7 +740,7 @@
     }
     for (let i = 18; i < segments.length - 10; i += 16) {
       const side = (Math.floor(i / 16) % 2 === 0) ? -1 : 1;
-      push(i, { img: SPR.lamp, off: side * 1.22, w: 190, lift: 0, refl: true, rc: '255,190,110' });
+      push(i, { img: SPR.lamp, off: side * 1.22, w: 190, lift: 0, refl: true, pool: 1.0, rc: '255,190,110' });
     }
     for (let i = 70; i < segments.length - 10; i += 150) {
       push(i, { img: SPR.billboards[i % SPR.billboards.length], off: -1.62, w: 2400, lift: 520, refl: true, rc: '255,150,90' });
@@ -762,11 +784,14 @@
     ctx.closePath(); ctx.fill();
   }
 
+  let n0 = 1;
   function drawSegment(seg) {
     const p1 = seg.p1.screen, p2 = seg.p2.screen;
     const dark = Math.floor(seg.index / RUMBLE) % 2 === 0;
-    ctx.fillStyle = dark ? COL.groundA : COL.groundB;
-    ctx.fillRect(0, p2.y, W, p1.y - p2.y + 1);
+    if (n0 && (seg.index >> 1) % 2 === 0) {
+      ctx.fillStyle = 'rgba(18,26,33,0.55)';
+      ctx.fillRect(0, p2.y, W, p1.y - p2.y + 1);
+    }
     const r1 = p1.w * 0.085, r2 = p2.w * 0.085;
     const rc = dark ? COL.rumbleA : COL.rumbleB;
     poly(p1.x - p1.w - r1, p1.y, p1.x - p1.w, p1.y, p2.x - p2.w, p2.y, p2.x - p2.w - r2, p2.y, rc);
@@ -817,6 +842,17 @@
       drawH = hpx * frac;
     }
     if (drawH < 1) return;
+    if (sp.pool && SPR.pool) {
+      const pw = s.w * sp.pool;
+      const ph = Math.max(1.5, s.w * sp.pool * 0.30);
+      if (pw > 3) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(SPR.pool, s.x - pw / 2, bottom - ph * 0.62, pw, ph);
+        ctx.restore();
+      }
+    }
     ctx.drawImage(img, 0, 0, img.width, srcH, sx - wpx / 2, top, wpx, drawH);
     if (sp.refl) drawStreak(sx, bottom, wpx * 0.5, hpx * 2.4, sp.rc, 0.55);
   }
@@ -882,6 +918,13 @@
     // wet sheen
     ctx.fillStyle = sheenGrad;
     ctx.fillRect(0, BG.horizon, W, H - BG.horizon);
+    if (ambientGrad) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = ambientGrad;
+      ctx.fillRect(0, H * 0.58, W, H * 0.42);
+      ctx.restore();
+    }
 
     // player car
     drawPlayer();
@@ -1017,6 +1060,9 @@
     car.z = (G.position + ahead) % trackLength;
     if (car.z < 0) car.z += trackLength;
     car.off = rand(-0.74, 0.74);
+    if (ahead < 14000 && Math.abs(car.off - G.playerX) < 0.5) {
+      car.off = clamp(car.off + (car.off >= G.playerX ? 0.55 : -0.55), -0.78, 0.78);
+    }
     car.speed = MAX_SPEED * rand(0.24, 0.50) * (1 + Math.min(0.4, G.dist / 60000));
     car.img = SPR.traffic[randi(0, SPR.traffic.length - 1)];
     car.passed = false;
@@ -1028,7 +1074,7 @@
     G.score = 0; G.kmh = 0; G.topKmh = 0; G.boost = 1; G.boosting = false;
     G.crashT = 0; G.dist = 0; G.newBest = false;
     cars.length = 0; sparks.length = 0;
-    for (let i = 0; i < 9; i++) cars.push(spawnCar({}, 2200 + i * 2400 + rand(0, 900)));
+    for (let i = 0; i < 9; i++) cars.push(spawnCar({}, 13000 + i * 3200 + rand(0, 900)));
   }
 
   function startGame() {
@@ -1093,7 +1139,7 @@
       // centrifugal push from curves
       G.playerX -= dt * speedPct * playerSeg.curve * 0.30;
       // steering
-      G.playerX += G.steer * dt * 2.5 * (0.35 + 0.65 * speedPct);
+      G.playerX += G.steer * dt * 1.25 * (0.45 + 0.55 * speedPct);
       G.playerX = clamp(G.playerX, -2.6, 2.6);
 
       const offroad = Math.abs(G.playerX) > 1.03;
@@ -1121,18 +1167,18 @@
         let dz = car.z - G.position;
         if (dz < -trackLength / 2) dz += trackLength;
         if (dz > trackLength / 2) dz -= trackLength;
-        if (dz < -2200 || dz > 26000) spawnCar(car, rand(9000, 22000));
+        if (dz < -2200 || dz > 32000) spawnCar(car, rand(15000, 28000));
         // collision
         let dz2 = car.z - G.position;
         if (dz2 < -trackLength / 2) dz2 += trackLength;
         if (dz2 > trackLength / 2) dz2 -= trackLength;
-        if (dz2 > -420 && dz2 < 620 && Math.abs(car.off - G.playerX) < 0.40) { crash(); return; }
+        if (dz2 > -420 && dz2 < 620 && Math.abs(car.off - G.playerX) < 0.36) { crash(); return; }
         if (dz2 < -420 && !car.passed && Math.abs(car.off - G.playerX) < 0.72) {
           car.passed = true; G.score += 20;
         }
         if (dz2 > 0) car.passed = false;
       }
-      if (cars.length < wantCars) cars.push(spawnCar({}, rand(12000, 26000)));
+      if (cars.length < wantCars) cars.push(spawnCar({}, rand(16000, 30000)));
       if (cars.length > wantCars + 4) cars.pop();
     }
 
